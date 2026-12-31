@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Desi Game Night</title>
+<meta name="claude:search" content="Desi Game Night has five Indian party games, including an imposter word game, with no host needed: Bollywood Heads Up, a Jeopardy quiz, Taboo and Family Feud, with timers and team scores.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:#1d1652;color:#fff6e3;font:500 clamp(17px,1.5vw,26px)/1.4 "Baloo 2",system-ui,sans-serif;text-align:center}
+main{max-width:60rem;margin:auto;padding:1rem}
+h1{font-size:clamp(2.4rem,6vw,4.5rem);color:#ffb627;text-shadow:.06em .06em #e0246a;margin:.3rem;line-height:1.1}
+button{font:inherit;font-weight:800;border:3px solid #ffb627;border-radius:10px;background:#ffb627;color:#1d1652;padding:.4rem .8rem;margin:.3rem;cursor:pointer}
+button:disabled{opacity:.25}
+.card{border:6px double #ffb627;border-radius:24px;background:#e0246a;padding:1.2rem;margin:1rem 0}
+.big{font-size:clamp(2rem,6vw,4.5rem);font-weight:800;line-height:1.2}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:.8em}
+.grid button{margin:0;padding:.4rem 0}
+.grid b{overflow-wrap:anywhere}
+select,input{font:inherit;border-radius:10px;border:3px solid #ffb627;padding:.3rem .7rem;max-width:100%}label{display:block;margin:.6rem 0}.code{letter-spacing:.1em;color:#ffb627}
+</style></head><body><main id="app"></main>
+<script>
+const $=h=>{clearInterval(tick);clearInterval(timer);document.getElementById('app').innerHTML=h};
+let tick,turn=0,team=0,pts=[0,0],left=[],used=[];
+const btn=(t,f)=>`<button onclick="${f}">${t}</button>`;
+const teams=()=>`<h2>${N[0]}: ${pts[0]} &nbsp; ${N[1]}: ${pts[1]}</h2>`;
+const how=(...a)=>`<details style="text-align:left;max-width:40rem;margin:1rem auto"><summary style="cursor:pointer;text-align:center;font-weight:800">How to play</summary><ol>${a.map(x=>'<li>'+x+'</li>').join('')}</ol></details>`;
+let N=['Team Mango','Team Chikoo'];
+let M=[[],[]],nx=[0,0];
+const esc=v=>v.trim().replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const who=t=>M[t].length?M[t][nx[t]%M[t].length]:'';
+const slot=(i,v='')=>`<input class="m${i}" maxlength="20" value="${v}" placeholder="Member name" aria-label="Member of team ${i+1}" style="font:inherit;margin:.2rem;max-width:100%">`;
+function names(){$(`<h1>Desi Game Night</h1><h2>Set up your teams</h2>${N.map((n,i)=>`<div class="card"><label>Team ${i+1} name<br><input id="n${i}" maxlength="24" value="${n}" style="font:inherit;text-align:center;max-width:100%"></label><p>Members</p><div id="s${i}">${(M[i].length?M[i]:['','','']).map(v=>slot(i,v)).join('')}</div>${btn('Add member',`document.getElementById('s${i}').insertAdjacentHTML('beforeend',slot(${i}))`)}</div>`).join('')}${btn('Continue','saveNames()')}<p>Joining an Imposter room on your phone?</p>${btn('Join Imposter','im_home()')}`)}
+function saveNames(){N=N.map((n,i)=>esc(document.getElementById('n'+i).value)||'Team '+(i+1));M=[0,1].map(i=>[...document.querySelectorAll('.m'+i)].map(x=>esc(x.value)).filter(Boolean));nx=[0,0];menu()}
+const back=()=>btn('All games','menu()');
+function menu(){$(`<h1>Desi Game Night</h1><p>No host needed. Pick a game.</p>${btn('Desi Imposter','im_home()')}${btn('Heads Up','pts=[0,0];team=0;heads()')}${btn('Desi Jeopardy','pts=[0,0];used=[];board()')}${btn('Desi Taboo','pts=[0,0];team=0;taboo()')}${btn('Family Feud','pts=[0,0];team=0;fq=0;feud()')}<br>${btn('Change teams','names()')}`)}
+
+const PACKS={
+'Party bangers':'Kala Chashma,Badtameez Dil,London Thumakda,Nagada Sang Dhol,Gallan Goodiyaan,Desi Girl,Saturday Saturday,The Breakup Song,Kar Gayi Chull,Balam Pichkari,Abhi Toh Party Shuru Hui Hai',
+'Love songs':'Tum Hi Ho,Pehla Nasha,Kal Ho Naa Ho,Tum Se Hi,Raabta,Kesariya,Tujhe Dekha Toh,Suraj Hua Maddham,Janam Janam,Tujh Mein Rab Dikhta Hai',
+'Early 2000s':'Kaho Naa Pyaar Hai,Say Shava Shava,Bole Chudiyan,Dhoom Machale,It’s the Time to Disco,Kajra Re,Dus Bahane,Maahi Ve,Where’s the Party Tonight,Mauja Hi Mauja',
+'Item numbers':'Sheila Ki Jawani,Munni Badnaam Hui,Chikni Chameli,Chaiyya Chaiyya,Beedi,Kamariya,Dilbar,Oo Antava,Aaj Ki Raat,Fevicol Se',
+'Feel good hits':'Ilahi,Love You Zindagi,Yun Hi Chala Chal,Senorita,Aal Izz Well,Dil Chahta Hai,Chak De India,Zinda,Phir Se Ud Chala,Gallan Goodiyaan',
+'Action movies':'War,Pathaan,Jawan,Dhoom 2,Tiger Zinda Hai,Singham,Ghajini,Don,Baahubali,RRR,KGF,Uri',
+'Masala movies':'Dabangg,Wanted,Rowdy Rathore,Chennai Express,Om Shanti Om,Simmba,Pushpa,Sholay,Golmaal,Welcome,Housefull',
+'Food':'Pani puri,Masala dosa,Jalebi,Butter chicken,Momos,Biryani,Vada pav,Gulab jamun,Maggi,Samosa,Kulfi,Pav bhaji,Rasgulla,Paan,Dhokla,Bhel puri,Modak,Aloo paratha'};
+let pack='',ready=false;
+function heads(){$(`<h1>Heads Up</h1>${teams()}<p class="big">${who(team)?who(team)+' guesses for '+N[team]:N[team]+' guesses'}</p><p>Pick a pack</p>${Object.keys(PACKS).map((k,i)=>btn(k,`pick(${i})`)).join('')}${how('Hold the phone sideways on your forehead, screen facing your team.','They hum, act or describe it without saying any word in the answer.','Got it? Tilt the phone down. To pass, tilt it up. Or a teammate taps the button.','Each round is 60 seconds, then the other team goes. Most points wins.')}${back()}`)}
+function pick(i){pack=Object.keys(PACKS)[i];left=PACKS[pack].split(',').sort(()=>Math.random()-.5);
+$(`<h1>${pack}</h1><p class="big">Phone on your forehead!</p>${btn('Start','go()')}${btn('Change pack','heads()')}`)}
+function go(){const D=window.DeviceOrientationEvent;if(D&&D.requestPermission)D.requestPermission().catch(()=>{});
+let t=60;ready=false;$(`<h2 id="t">60 seconds</h2><div class="card"><div class="big" id="w"></div></div>${btn('Got it','hit(1)')}${btn('Pass','hit(0)')}<br>${btn('Stop round','heads()')}${back()}`);word();
+tick=setInterval(()=>{document.getElementById('t').textContent=--t+' seconds';if(!t){nx[team]++;team=1-team;heads()}},1000)}
+function word(){if(!left.length)left=PACKS[pack].split(',').sort(()=>Math.random()-.5);document.getElementById('w').textContent=left.pop()}
+function hit(n){pts[team]+=n;word()}
+addEventListener('deviceorientation',e=>{if(!document.getElementById('w')||!document.querySelector('[onclick="hit(1)"]')||e.beta==null)return;
+const z=Math.cos(e.beta*Math.PI/180)*Math.cos(e.gamma*Math.PI/180);if(Math.abs(z)<.35)ready=true;else if(ready&&Math.abs(z)>.7){ready=false;hit(z<0?1:0)}});
+const Q={Bollywood:[['Who played Raj in Dilwale Dulhania Le Jayenge?','Shah Rukh Khan'],['This 2001 film with a cricket match against the British was nominated for an Oscar.','Lagaan'],['Name the villain in Sholay.','Gabbar Singh']],
+Cricket:[['Who captained India to the 2011 World Cup win?','MS Dhoni'],['In what year did India’s men first win the ODI World Cup?','1983'],['Who hit six sixes in an over at the 2007 T20 World Cup?','Yuvraj Singh']],
+Khana:[['Paneer is made from this.','Milk'],['Which city is famous for petha?','Agra'],['This spice comes from a crocus flower.','Saffron (kesar)']],
+Bharat:[['What is the capital of Rajasthan?','Jaipur'],['What is India’s national animal?','Tiger'],['In what year did India become a republic?','1950']],
+Tyohaar:[['Which festival is known for throwing colours?','Holi'],['Garba is a dance from which state?','Gujarat'],['Onam is mainly celebrated in which state?','Kerala']]};
+const C=Object.keys(Q);
+function board(){$(`<h1>Desi Jeopardy</h1>${teams()}<p>${used.length<15?`${N[team]}${who(team)?' ('+who(team)+')':''} picks. Anyone can read it aloud.`:'Game over!'}</p>${how('The team named above picks a category and points.','Someone from the other team reads the question aloud.','The picking team answers once. If they miss, the other team may try.','Tap Show answer, then tap who got it. The most points after 15 questions wins.')}<div class="grid">${C.map(c=>`<b>${c}</b>`).join('')}${[0,1,2].map(r=>C.map((c,i)=>`<button ${used.includes(i+'-'+r)?'disabled':''} onclick="ask(${i},${r})">${(r+1)*100}</button>`).join('')).join('')}</div>${back()}`)}
+function ask(i,r,show){const [q,a]=Q[C[i]][r];$(`<h2>${C[i]} for ${(r+1)*100}</h2><div class="card"><p class="big">${q}</p>${show?`<p class="big">${a}</p>`:''}</div>${show?N.map((n,k)=>btn(n+' got it',`award(${i},${r},${k})`)).join('')+btn('Nobody',`award(${i},${r},-1)`):btn('Show answer',`ask(${i},${r},true)`)}`)}
+function award(i,r,k){if(k>=0)pts[k]+=(r+1)*100;used.push(i+'-'+r);nx[team]++;team=1-team;board()}
+const TAB='Shaadi:bride,groom,wedding,baraat|Diwali:lights,crackers,festival,diya|Auto rickshaw:three,wheels,meter,driver|Biryani:rice,chicken,dum,Hyderabad|Cricket:bat,ball,wicket,IPL|Pressure cooker:whistle,dal,kitchen,steam|Monsoon:rain,season,umbrella,water|Chai:tea,milk,drink,cup|Rishta aunty:marriage,match,relative,proposal|Taj Mahal:Agra,marble,Shah Jahan,love|Holi:colour,water,festival,gulal|Mehendi:henna,hands,design,bride|Board exams:study,marks,school,test|Chappal:slipper,feet,mom,throw|Bollywood:film,movie,Hindi,Mumbai|Jugaad:fix,hack,cheap,trick'.split('|');
+let deck=[];
+function taboo(){$(`<h1>Desi Taboo</h1>${teams()}<div class="card"><p class="big">${who(team)?who(team)+' gives clues for '+N[team]:N[team]+' gives clues'}</p><p>One player describes the word to their team without saying it or the banned words. Someone from the other team watches the screen and taps Taboo for slips.</p></div>${how('Split into two teams.','The clue-giver describes the word without saying it or any banned word. No rhymes or gestures.','A player from the other team watches the screen and taps Taboo for a slip (minus 1 point).','Got it is 1 point and Skip is free. Teams swap after 60 seconds.')}${btn('Start','trun()')}<br>${back()}`)}
+function trun(){let t=60;$(`<h2 id="t">60 seconds</h2><div class="card" id="w"></div>${btn('Got it','pts[team]++;card()')}${btn('Taboo (-1)','pts[team]--;card()')}${btn('Skip','card()')}<br>${btn('Stop round','taboo()')}${back()}`);card();
+tick=setInterval(()=>{document.getElementById('t').textContent=--t+' seconds';if(!t){nx[team]++;team=1-team;taboo()}},1000)}
+function card(){if(!deck.length)deck=[...TAB].sort(()=>Math.random()-.5);const [w,n]=deck.pop().split(':');document.getElementById('w').innerHTML=`<div class="big">${w}</div><p>Don’t say: ${n.split(',').join(', ')}</p>`}
+
+const FF=[['Name something a desi mom says','Eat something:eat,khana,food|Go and study:study,padh|Put that phone down:phone,mobile|Look at Sharma ji’s son:sharma,neighbour,compare|Wear a sweater:sweater,jacket,cold'],
+['Name something you find at an Indian wedding','Food:food,buffet,khana|Dancing:dance,dancing,sangeet,dj|Relatives:relative,aunt,uncle,family|Mehendi:mehendi,henna|Baraat horse:horse,ghodi,baraat'],
+['Name a popular Indian street food','Pani puri:pani,puri,golgappa,puchka|Vada pav:vada|Samosa:samosa|Pav bhaji:bhaji|Chaat:chaat,bhel'],
+['Name something in every desi kitchen','Pressure cooker:cooker|Masala box:masala,spice|Tawa:tawa,pan|Pickle jar:pickle,achar|Reused ice cream tubs:tub,ice cream,container,dabba'],
+['Name something relatives ask at family functions','When will you marry?:marry,marriage,shaadi,wedding|How much do you earn?:salary,earn,job|What marks did you get?:marks,exam,score|You’ve gained weight:weight,fat,thin|Do you remember me?:remember,recognise,recognize']];
+let fq=0,found=[],miss=0,msg='';
+function feud(){found=[];miss=0;msg='';show()}
+function show(){const [q,l]=FF[fq%FF.length],A=l.split('|'),over=found.length==A.length||miss>3;
+$(`<h1>Family Feud</h1>${teams()}<div class="card"><p class="big">${q}</p>${A.map((a,i)=>`<p>${i+1}. ${found.includes(i)||over?a.split(':')[0]+' ('+(50-i*10)+')':'? ? ?'}</p>`).join('')}</div>${over?btn('Next question','fq++;team=(fq%2);feud()'):`<p>${N[team]}${who(team)?' ('+who(team)+' types)':''}: ${miss==3?'one chance to steal':(3-miss)+' strikes left'}</p><input id="g" aria-label="Your guess" placeholder="Type your guess" style="font:inherit;max-width:100%" onkeydown="if(event.key=='Enter')guess()">${btn('Check','guess()')}`}<p>${msg}</p>${how('The team named above discusses and types one guess at a time, then taps Check.','A match reveals the answer and adds its points.','After three misses, the other team gets one guess to steal. It earns the points for that answer only.','Tap Next question when the round ends.')}${back()}`);document.getElementById('g')?.focus()}
+function guess(){const v=document.getElementById('g').value.trim().toLowerCase();if(!v)return;const A=FF[fq%FF.length][1].split('|');
+const i=A.findIndex((a,i)=>!found.includes(i)&&a.split(':')[1].split(',').some(k=>new RegExp('\\b'+k).test(v)));
+nx[team]++;if(i>=0){found.push(i);pts[team]+=50-i*10;msg='On the board!';if(miss==3)miss=4}else{miss++;msg='Not on the board.';if(miss==3)team=1-team}show()}
+
+const WORDS={
+"Khana (food)":"Biryani,Pani puri,Masala dosa,Vada pav,Gulab jamun,Butter chicken,Maggi,Jalebi,Samosa,Rajma chawal,Idli,Pav bhaji,Chai,Mango lassi,Momos,Kulfi,Dhokla,Rasgulla,Chole bhature,Modak",
+"Bollywood":"Sholay,3 Idiots,DDLJ,Lagaan,Dangal,Hera Pheri,Zindagi Na Milegi Dobara,Jab We Met,Baahubali,RRR,Shah Rukh Khan,Salman Khan,Amitabh Bachchan,Deepika Padukone,Alia Bhatt,Rajinikanth,Munna Bhai,Andaz Apna Apna,Pushpa,Kabhi Khushi Kabhie Gham",
+"Cricket":"Virat Kohli,MS Dhoni,Sachin Tendulkar,Rohit Sharma,Jasprit Bumrah,IPL auction,Helicopter shot,Yorker,Googly,Gully cricket,Wankhede Stadium,Umpire,Super over,No ball,World Cup trophy,Hardik Pandya",
+"Jagah (places)":"Taj Mahal,Goa,Manali,Marine Drive,Charminar,Golden Temple,Kerala backwaters,Jaipur,Ladakh,Varanasi ghats,Gateway of India,Mumbai local,Chandni Chowk,Mysore Palace",
+"Desi life":"Shaadi,Diwali,Holi,Rishta aunty,Auto rickshaw,Pressure cooker,Chappal,Tuition class,Power cut,Sangeet,Garba night,Board exams,Family WhatsApp group,Steel dabba,Monsoon,Relative asking your salary"
+};
+const CATS=Object.keys(WORDS),app=document.getElementById('app');
+let G,seat=1,timer;
+function im_rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+function im_deal(code){
+ if(!/^\d{8}$/.test(code))return null;
+ const n=+code.slice(0,2),k=+code[2],c=+code[3];
+ if(n<3||n>15||k<1||k>2||(k==2&&n<5)||c>=CATS.length)return null;
+ const r=im_rng(+code),list=WORDS[CATS[c]].split(','),word=list[r()*list.length|0],imps=[];
+ while(imps.length<k){const p=1+(r()*n|0);if(!imps.includes(p))imps.push(p)}
+ return{code,n,k,c,word,imps,start:1+(r()*n|0)};
+}
+function im_show(html){clearInterval(timer);clearInterval(tick);app.innerHTML=html+back();scrollTo(0,0)}
+const im_opts=(a,sel)=>a.map(([v,t])=>`<option value="${v}"${v==sel?' selected':''}>${t}</option>`).join('');
+const im_range=(a,b)=>Array.from({length:b-a+1},(_,i)=>[a+i,a+i]);
+function im_home(){
+ im_show(`<h1>Desi Imposter</h1><p>Everyone gets the same secret word, except the imposter.</p>
+ <label>Players <select id="n">${im_opts(im_range(3,15),6)}</select></label>
+ <label>Imposters <select id="k">${im_opts(im_range(1,2),1)}</select></label>
+ <label>Category <select id="c">${im_opts([[-1,'Surprise us'],...CATS.map((t,i)=>[i,t])],-1)}</select></label>
+ <button onclick="im_host()">Host on TV</button><button class="alt" onclick="im_pass()">Pass one phone</button>
+ <h2>Joining on your phone?</h2>
+ <input id="j" inputmode="numeric" maxlength="8" placeholder="Room code" aria-label="Room code">
+ <button onclick="im_join()">Join</button><p id="err" role="alert"></p>`);
+}
+function im_make(){
+ const n=+document.getElementById('n').value;let k=+document.getElementById('k').value,c=+document.getElementById('c').value;
+ if(n<5)k=1;if(c<0)c=Math.random()*CATS.length|0;
+ G=im_deal(String(n).padStart(2,'0')+k+c+String(Math.random()*10000|0).padStart(4,'0'));
+}
+function im_host(){im_make();im_show(`<h2>Room code</h2><div class="big code">${G.code}</div>
+ <p>Open this game on your phone, enter the code, then pick your player number (1 to ${G.n}). Each person takes a different number. Don’t show your screen!</p>
+ <button onclick="im_play()">Everyone has seen it</button><button class="alt" onclick="im_home()">Back</button>`)}
+function im_join(){
+ G=im_deal(document.getElementById('j').value.trim());
+ if(!G){document.getElementById('err').textContent='That code doesn’t work. Check the 8 digits on the TV.';return}
+ im_show(`<h2>Which player are you?</h2><label><select id="s">${im_opts(im_range(1,G.n),1)}</select></label>
+ <button onclick="seat=+document.getElementById('s').value;im_cover(false)">Continue</button>`);
+}
+function im_pass(){im_make();seat=1;im_cover(true)}
+function im_cover(passing){
+ im_show(`<h2>Player ${seat}</h2><p>${passing?'Take the phone. ':''}Make sure nobody is peeking.</p><button onclick="im_reveal(${passing})">Show my word</button>`);
+}
+function im_reveal(passing){
+ const imp=G.imps.includes(seat);
+ im_show(`<div class="card"><p>Category: ${CATS[G.c]}</p><div class="big">${imp?'You’re the imposter':G.word}</div><p>${imp?'Blend in and guess the word.':'Give clues, but don’t make it too obvious.'}</p></div>
+ <button onclick="${passing?(seat<G.n?'seat++;im_cover(true)':'im_play()'):'im_cover(false)'}">${passing?(seat<G.n?'Hide and pass on':'Hide and start'):'Hide'}</button>
+ ${passing?'':'<button class="alt" onclick="im_home()">Next round</button>'}`);
+}
+function im_play(){
+ let t=180;
+ im_show(`<h2>Player ${G.start} starts</h2><p>Take turns saying one word as a clue. Go around twice, discuss, then point at the imposter together. A caught imposter can still win by guessing the word, so let them try before revealing.</p>
+ <div class="big code" id="t">3:00</div><button onclick="im_end()">Reveal imposter</button>`);
+ timer=setInterval(()=>{t--;document.getElementById('t').textContent=t>0?Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):'Vote now!';if(t<=0)clearInterval(timer)},1000);
+}
+function im_end(){
+ im_show(`<div class="card"><h2>The imposter was</h2><div class="big">Player ${G.imps.join(' and ')}</div><h2>The word was ${G.word}</h2></div>
+ <p>Another round? Host a new game for a fresh code.</p>
+ <button onclick="im_home()">Play again</button>`);
+}
+
+names();
+</script></body></html>
